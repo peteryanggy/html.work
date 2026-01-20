@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>Lunar Calendar with Swipe</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Lunar" />
+<style>
+  :root {
+    --bg: #0f0f10;
+    --fg: #f5f5f7;
+    --sub: #8e8e93;
+    --line: #2c2c2e;
+    --accent: rgba(245,245,247,0.18);
+    --term-color: #6ec1e4;
+    --holiday-color: #f67280;
+  }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: pan-y;
+  }
+  .container {
+    padding: 20px 16px 32px;
+    max-width: 420px;
+    margin: 0 auto;
+    height: 100%;
+    box-sizing: border-box;
+  }
+  .header {
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  .month {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+  .week {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    margin-top: 16px;
+    color: var(--sub);
+    font-size: 12px;
+    text-align: center;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 8px 0;
+    margin-top: 8px;
+  }
+  .cell {
+    height: 72px;
+    text-align: center;
+    padding-top: 6px;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: start;
+    align-items: center;
+    position: relative;
+    user-select: none;
+  }
+  .cell.today {
+    background: var(--accent);
+  }
+  .solar {
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1;
+  }
+  .lunar {
+    font-size: 11px;
+    color: var(--sub);
+    margin-top: 2px;
+  }
+  .term {
+    font-size: 9px;
+    color: var(--term-color);
+    margin-top: 3px;
+    font-weight: 600;
+    line-height: 1;
+  }
+  .holiday {
+    font-size: 9px;
+    color: var(--holiday-color);
+    margin-top: 2px;
+    font-weight: 600;
+    line-height: 1;
+  }
+  canvas { display: none; }
+</style>
+</head>
+<body>
+
+<div class="container" id="container">
+  <div class="header">
+    <div class="month" id="month"></div>
+  </div>
+  <div class="week">
+    <div>Mo</div><div>Tu</div><div>We</div>
+    <div>Th</div><div>Fr</div><div>Sa</div><div>Su</div>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<canvas id="icon" width="512" height="512"></canvas>
+
+<script>
+(() => {
+  const container = document.getElementById('container');
+  const monthElem = document.getElementById('month');
+  const grid = document.getElementById('grid');
+
+  // 当前显示年月，初始为今天
+  let currentYear, currentMonth;
+  const today = new Date();
+
+  function init() {
+    currentYear = today.getFullYear();
+    currentMonth = today.getMonth();
+    renderCalendar(currentYear, currentMonth);
+  }
+
+  // 日历渲染
+  function renderCalendar(year, month) {
+    grid.innerHTML = '';
+
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const startOffset = (firstDay.getDay() + 6) % 7; // Monday start
+    const daysInMonth = lastDay.getDate();
+
+    monthElem.textContent = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' })
+      .format(firstDay)
+      .toUpperCase();
+
+    const lunarFmt = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { day: 'numeric' });
+
+    // 计算节气
+    const solarTerms = getSolarTerms(year);
+
+    // 主要中国法定假日（年份固定示例）
+    const holidays = getHolidays(year);
+
+    // 填空格
+    for (let i = 0; i < startOffset; i++) {
+      grid.appendChild(document.createElement('div'));
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const date = new Date(year, month, d);
+      const dateKey = date.toISOString().slice(0, 10);
+
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+
+      if (
+        d === today.getDate() &&
+        month === today.getMonth() &&
+        year === today.getFullYear()
+      ) {
+        cell.classList.add('today');
+      }
+
+      const solar = document.createElement('div');
+      solar.className = 'solar';
+      solar.textContent = d;
+
+      const lunar = document.createElement('div');
+      lunar.className = 'lunar';
+      lunar.textContent = lunarFmt.format(date).replace('日','');
+
+      cell.appendChild(solar);
+      cell.appendChild(lunar);
+
+      if (solarTerms[dateKey]) {
+        const term = document.createElement('div');
+        term.className = 'term';
+        term.textContent = solarTerms[dateKey];
+        cell.appendChild(term);
+      }
+
+      if (holidays[dateKey]) {
+        const holiday = document.createElement('div');
+        holiday.className = 'holiday';
+        holiday.textContent = holidays[dateKey];
+        cell.appendChild(holiday);
+      }
+
+      grid.appendChild(cell);
+    }
+  }
+
+  // 太阳节气计算（简化版）——基于节气角度和时间差，返回当年节气对应日期，key为 YYYY-MM-DD，value为节气名称
+  function getSolarTerms(year) {
+    // 节气英文名和中文名（节气序号0~23）
+    const terms = [
+      "小寒","大寒","立春","雨水","惊蛰","春分","清明","谷雨",
+      "立夏","小满","芒种","夏至","小暑","大暑","立秋","处暑",
+      "白露","秋分","寒露","霜降","立冬","小雪","大雪","冬至"
+    ];
+    // 1900-01-06 02:05为小寒基准点，依次间隔约15.2184天
+    // 计算节气时间（按24节气点数）并转日期
+    // 公式参考：https://blog.csdn.net/huangyin21/article/details/52876490
+
+    const baseDate = new Date(Date.UTC(1900,0,6,2,5));
+    const solarTermsDate = {};
+
+    // 太阳黄经角度基准（每个节气间隔15度）
+    const degPerTerm = 360 / 24;
+
+    // 计算当年小寒的时间偏移(单位：分钟)，使用简化版常数，误差允许范围
+    // 精确计算需要天文算法， 这里用经验公式近似：
+    // D = 365.2422 * (year-1900) + 6.2 + 0.2422 * (year-1900) - floor((year-1900)/4)
+    // 这个算法不完美但可以用作示例
+
+    const y = year - 1900;
+    const daysOffset = 365.2422 * y + 6.2 + 0.2422 * y - Math.floor(y / 4);
+
+    for(let i=0; i<24; i++){
+      // 每个节气对应的天数
+      const termDays = daysOffset + i * 15.2184;
+      const date = new Date(baseDate.getTime() + termDays * 24 * 3600 * 1000);
+      // 转当地日期字符串
+      const localDate = new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+      const key = localDate.toISOString().slice(0,10);
+      solarTermsDate[key] = terms[i];
+    }
+
+    return solarTermsDate;
+  }
+
+  // 主要中国法定假日（示例，这里只处理固定日期和春节假期，扩展可更复杂）
+  function getHolidays(year) {
+    // 春节农历大致日期映射，通常是农历正月初一
+    // 这里先用一个简化估算，实际最好用农历转换库
+    // 2026春节示例（1月31日）
+    const lunarNewYear = {
+      2026: "2026-01-31"
+    };
+
+    // 固定节日
+    const fixed = {
+      [`${year}-01-01`]: "New Year's Day",
+      [`${year}-05-01`]: "Labour Day",
+      [`${year}-10-01`]: "National Day",
+      [`${year}-10-02`]: "National Day Holiday",
+      [`${year}-10-03`]: "National Day Holiday",
+      [`${year}-10-04`]: "National Day Holiday",
+      [`${year}-10-05`]: "National Day Holiday",
+    };
+
+    const holidays = {...fixed};
+
+    if(lunarNewYear[year]){
+      const start = new Date(lunarNewYear[year]);
+      for(let i=0;i<7;i++){
+        const dt = new Date(start);
+        dt.setDate(start.getDate()+i);
+        const key = dt.toISOString().slice(0,10);
+        holidays[key] = i === 0 ? "Spring Festival" : "Spring Festival Holiday";
+      }
+    }
+
+    return holidays;
+  }
+
+  /* =======================
+     触控滑动支持：左右切换月份
+     ======================= */
+  let startX = 0;
+  let endX = 0;
+
+  container.addEventListener('touchstart', e => {
+    if(e.touches.length === 1) startX = e.touches[0].clientX;
+  });
+
+  container.addEventListener('touchmove', e => {
+    if(e.touches.length === 1) endX = e.touches[0].clientX;
+  });
+
+  container.addEventListener('touchend', e => {
+    const deltaX = endX - startX;
+    if (Math.abs(deltaX) > 50) {
+      if (deltaX > 0) {
+        // 向右滑 上个月
+        if (currentMonth === 0) {
+          currentMonth = 11;
+          currentYear--;
+        } else {
+          currentMonth--;
+        }
+      } else {
+        // 向左滑 下个月
+        if (currentMonth === 11) {
+          currentMonth = 0;
+          currentYear++;
+        } else {
+          currentMonth++;
+        }
+      }
+      renderCalendar(currentYear, currentMonth);
+    }
+    startX = 0;
+    endX = 0;
+  });
+
+  /* =========================
+     Canvas icon，和之前一致
+     ========================= */
+  function drawIcon() {
+    const canvas = document.getElementById('icon');
+    const ctx = canvas.getContext('2d');
+    const size = 512;
+    const c = size / 2;
+
+    ctx.clearRect(0,0,size,size);
+
+    ctx.fillStyle = '#0f0f10';
+    ctx.beginPath();
+    const r = 112;
+    ctx.moveTo(r, 0);
+    ctx.arcTo(size, 0, size, size, r);
+    ctx.arcTo(size, size, 0, size, r);
+    ctx.arcTo(0, size, 0, 0, r);
+    ctx.arcTo(0, 0, size, 0, r);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#f5f5f7';
+    ctx.beginPath();
+    ctx.arc(c + 28, c, 140, -Math.PI / 2, Math.PI / 2);
+    ctx.arc(c - 20, c, 110, Math.PI / 2, -Math.PI / 2, true);
+    ctx.closePath();
+    ctx.fill();
+
+    const iconLink = document.createElement('link');
+    iconLink.rel = 'apple-touch-icon';
+    iconLink.href = canvas.toDataURL('image/png');
+    document.head.appendChild(iconLink);
+  }
+
+  /* 初始化 */
+  init();
+  drawIcon();
+
+})();
+</script>
+
+</body>
+</html>

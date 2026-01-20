@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Lunar Today</title>
+
+  <!-- iOS 主屏支持 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Lunar">
+
+  <style>
+    :root {
+      --bg: #0f0f10;
+      --fg: #f5f5f7;
+      --sub: #8e8e93;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    }
+
+    .wrap {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+
+    .today {
+      font-size: 14px;
+      letter-spacing: 0.12em;
+      color: var(--sub);
+      margin-bottom: 12px;
+    }
+
+    .lunar {
+      font-size: 42px;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+
+    .solar {
+      font-size: 14px;
+      color: var(--sub);
+    }
+
+    /* icon canvas 不显示 */
+    canvas {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 页面内容 -->
+  <div class="wrap">
+    <div class="today">TODAY</div>
+    <div class="lunar" id="lunar">--</div>
+    <div class="solar" id="solar">----</div>
+  </div>
+
+  <!-- Canvas 用于生成 icon -->
+  <canvas id="icon" width="512" height="512"></canvas>
+
+  <script>
+    /* =========================
+       1️⃣ 显示今天农历
+       ========================= */
+    const today = new Date();
+
+    const lunarFormatter = new Intl.DateTimeFormat(
+      'zh-CN-u-ca-chinese',
+      { year: 'numeric', month: 'long', day: 'numeric' }
+    );
+
+    const solarFormatter = new Intl.DateTimeFormat(
+      'en-CA',
+      { year: 'numeric', month: '2-digit', day: '2-digit' }
+    );
+
+    document.getElementById('lunar').textContent =
+      lunarFormatter.format(today)
+        .replace('年', ' ')
+        .replace('月', '')
+        .replace('日', '');
+
+    document.getElementById('solar').textContent =
+      solarFormatter.format(today);
+
+
+
+    /* =========================
+       2️⃣ Canvas 画 icon
+       ========================= */
+    const canvas = document.getElementById('icon');
+    const ctx = canvas.getContext('2d');
+
+    const size = 512;
+    const c = size / 2;
+
+    // 背景（圆角方形）
+    ctx.fillStyle = '#0f0f10';
+    ctx.beginPath();
+    const r = 112;
+    ctx.moveTo(r, 0);
+    ctx.arcTo(size, 0, size, size, r);
+    ctx.arcTo(size, size, 0, size, r);
+    ctx.arcTo(0, size, 0, 0, r);
+    ctx.arcTo(0, 0, size, 0, r);
+    ctx.closePath();
+    ctx.fill();
+
+    // 新月
+    ctx.fillStyle = '#f5f5f7';
+    ctx.beginPath();
+    ctx.arc(c + 28, c, 140, -Math.PI / 2, Math.PI / 2);
+    ctx.arc(c - 20, c, 110, Math.PI / 2, -Math.PI / 2, true);
+    ctx.closePath();
+    ctx.fill();
+
+    // 中轴刻线（历法感）
+    ctx.strokeStyle = 'rgba(245,245,247,0.22)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(c, c - 90);
+    ctx.lineTo(c, c + 90);
+    ctx.stroke();
+
+
+
+    /* =========================
+       3️⃣ 动态注入 apple-touch-icon
+       ========================= */
+    const iconLink = document.createElement('link');
+    iconLink.rel = 'apple-touch-icon';
+    iconLink.href = canvas.toDataURL('image/png');
+    document.head.appendChild(iconLink);
+  </script>
+</body>
+</html>
